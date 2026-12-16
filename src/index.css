@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  background-color: #ffffff;
+  font-family: "DM Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  transition: background-color 0.6s ease;
+  overflow-x: hidden;
+}
+
+.font-display {
+  font-family: "Fraunces", "Iowan Old Style", Georgia, "Times New Roman", serif;
+  font-variation-settings: "SOFT" 40, "WONK" 1;
+}
+
+/* the typographic detail that carries the personality: tracked small caps */
+.eyebrow {
+  font-size: 10px;
+  line-height: 1;
+  font-weight: 600;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+}
+
+.tnum {
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+
+a,
+button,
+input {
+  outline-color: var(--accent);
+}
+
+a:focus-visible,
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
+::selection {
+  background: var(--accent);
+  color: #15120f;
+}
+
+/* subtle paper grain, drawn procedurally so nothing is fetched at runtime */
+.grain {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 220px 220px;
+}
+
+/* the peel: shadow grows and a dashed die-cut line shows where it was cut */
+.peel {
+  transition:
+    box-shadow 0.4s cubic-bezier(0.22, 0.8, 0.3, 1),
+    outline-color 0.4s ease;
+  will-change: transform;
+}
+
+.peel:hover {
+  box-shadow:
+    0 0 0 1px rgba(21, 18, 15, 0.12),
+    0 34px 56px -28px rgba(21, 18, 15, 0.34),
+    0 4px 14px -4px rgba(21, 18, 15, 0.1);
+  outline: 1.5px dashed var(--accent);
+  outline-offset: 6px;
+}
+
+/* dotted table-of-contents leader */
+.leader {
+  flex: 1 1 auto;
+  min-width: 12px;
+  margin: 0 0.75rem;
+  align-self: center;
+  border-bottom: 1.5px dotted var(--line);
+  transform: translateY(2px);
+}
+
+/* printer's crop marks — the detail that reads as expensive */
+.crop::before,
+.crop::after {
+  content: "";
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: var(--foil);
+  border-style: solid;
+  opacity: 0.85;
+}
+.crop::before {
+  top: 14px;
+  left: 14px;
+  border-width: 1px 0 0 1px;
+}
+.crop::after {
+  bottom: 14px;
+  right: 14px;
+  border-width: 0 1px 1px 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
