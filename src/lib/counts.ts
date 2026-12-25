@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { avatarSeeds, telegramPostsSeed, type ChannelId } from "../content";
+import { avatarSeeds, type ChannelId } from "../content";
 
 const AVATAR_KEY = "ira-hub.avatar.v1";
 /** auto-sync every 5 minutes */
@@ -10,7 +10,10 @@ const SLOW_TIMEOUT = 20000;
 /** fetch states shared by the count and video hooks */
 export type RefreshState = "idle" | "refreshing" | "ok" | "failed";
 
-const IDS: ChannelId[] = ["telegram", "youtube", "instagram"];
+/** only these two are still fetched: their pages carry profile pictures,
+ *  and Telegram's carries the message HTML. Instagram's count is no longer
+ *  displayed, so hitting its tracker every five minutes would be pure waste. */
+const IDS: ChannelId[] = ["telegram", "youtube"];
 
 const TG_URL = "https://t.me/s/flashsaledealsofficial";
 const YT_URL = "https://www.youtube.com/@anemotionofficial";
@@ -58,27 +61,22 @@ async function fetchWithTimeout(
   }
 }
 
-type Parsed = { value: number; approx: boolean; avatar?: string; posts?: string[] };
+type Parsed = { value: number; approx: boolean; avatar?: string };
 
 /**
- * @param directOnly  set for URLs that are already CORS-enabled endpoints
- *                    (metadata APIs) — proxying those is meaningless
  */
 export async function resolveFrom<T>(
   url: string,
   parse: (text: string) => T | null,
-  directOnly = false,
 ): Promise<T | null> {
-  const attempts: { url: string; headers?: Record<string, string>; timeout: number }[] = directOnly
-    ? [{ url, timeout: ATTEMPT_TIMEOUT }]
-    : [
-        { url, timeout: ATTEMPT_TIMEOUT },
-        ...PROXIES.map((p) => ({
-          url: p.build(url),
-          headers: p.headers,
-          timeout: p.timeout ?? ATTEMPT_TIMEOUT,
-        })),
-      ];
+  // The direct origin is never attempted — none of these hosts send CORS headers,
+// so a browser request is always blocked (logging a console error) before it
+// can go anywhere. The proxy chain is the only real route.
+const attempts: { url: string; headers?: Record<string, string>; timeout: number }[] = PROXIES.map((p) => ({
+  url: p.build(url),
+  headers: p.headers,
+  timeout: p.timeout ?? ATTEMPT_TIMEOUT,
+}));
 
   for (const target of attempts) {
     try {
@@ -105,38 +103,15 @@ export async function resolveFrom<T>(
 }
 
 /* ------------------------------ parsers ---------------------------- */
-/** the channel's public preview, when preview is enabled on the channel */
-function parseTelegramPosts(text: string): string[] {
-  const out: string[] = [];
-  const re = /<div class="tgme_widget_message_text[^"]*"[^>]*>([\s\S]*?)<\/div>/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null && out.length < 4) {
-    const clean = m[1]
-      .replace(/<br\s*\/?>/g, " ")
-      .replace(/<[^>]+>/g, "")
-      .replace(/&nbsp;/g, " ")
-      .replace(/&amp;/g, "&")
-      .replace(/&lt;/g, "<")
-      .replace(/&gt;/g, ">")
-      .replace(/&quot;/g, '"')
-      .replace(/&#39;/g, "'")
-      .replace(/\s+/g, " ")
-      .trim();
-    if (clean.length > 20 && !out.includes(clean)) out.push(clean);
-  }
-  return out;
-}
-
 function parseTelegram(text: string): Parsed | null {
   // the channel picture rides along with the member count
   const avatar = text.match(/<meta property="og:image" content="(https:[^"]+)"/)?.[1];
-  const posts = parseTelegramPosts(text);
   const m =
     text.match(/class="tgme_page_extra"[^>]*>\s*([\d][\d\s]*)\s*(?:subscribers|members|участников)/i) ||
     text.match(/([\d][\d\s]{0,12})\s*(?:subscribers|members)/i);
   if (!m) return null;
   const n = Number(m[1].replace(/[^\d]/g, ""));
-  return n > 0 ? { value: n, approx: false, avatar, posts } : null;
+  return n > 0 ? { value: n, approx: false, avatar } : null;
 }
 
 function parseYoutube(text: string): Parsed | null {
@@ -223,8 +198,6 @@ export function useLiveCounts() {
       return {};
     }
   });
-  /** latest Telegram posts — only populated once the channel enables preview */
-  const [posts, setPosts] = useState<string[]>(telegramPostsSeed);
   const busy = useRef(false);
 
   const refresh = useCallback(async () => {
@@ -232,10 +205,7 @@ export function useLiveCounts() {
     busy.current = true;
     const results = await Promise.all(IDS.map((id) => resolveCount(id).catch(() => null)));
 
-    const tgPosts = results[IDS.indexOf("telegram")]?.posts;
-    if (tgPosts && tgPosts.length) setPosts(tgPosts);
-
-    // each platform page carries its own profile picture with the count
+    // each platform page carries its own profile picture
     const fresh: Record<string, string> = {};
     IDS.forEach((id, i) => {
       const pic = results[i]?.avatar;
@@ -264,8 +234,10 @@ export function useLiveCounts() {
   const avatars: Record<ChannelId, string> = {
     telegram: liveAvatars.telegram || avatarSeeds.telegram,
     youtube: liveAvatars.youtube || avatarSeeds.youtube,
-    instagram: liveAvatars.instagram || avatarSeeds.instagram,
+    // Instagram is never fetched live — these two are the pictures bundled with the site
+    instagram: avatarSeeds.instagram,
+    maya: avatarSeeds.maya,
   };
 
-  return { avatars, posts };
+  return { avatars };
 }
